@@ -1,6 +1,7 @@
 ### BBB
 server {
-    listen       443 ssl http2;
+    listen       443 ssl;
+    http2  on;
     server_name  localhost;
 
         ssl_certificate /etc/nginx/ssl/self.cert;
@@ -14,11 +15,6 @@ server {
         ssl_session_tickets off;
         ssl_stapling off;
         ssl_stapling_verify off;
-#        resolver 8.8.8.8 8.8.4.4 valid=300s;
-#        resolver_timeout 5s;
-
-    #charset koi8-r;
-    #access_log  /var/log/nginx/host.access.log  main;
 
     location / {
     proxy_pass http://guacamole:8080/guacamole/;

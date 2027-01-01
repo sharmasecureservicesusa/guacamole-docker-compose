@@ -1,5 +1,7 @@
-# Guacamole with docker-compose
-This is a small documentation how to run a fully working **Apache Guacamole (incubating)** instance with docker (docker-compose). The goal of this project is to make it easy to test Guacamole.
+# Guacamole with docker compose
+This is a small documentation how to run a fully working **Apache Guacamole (incubating)** instance with docker (docker compose). The goal of this project is to make it easy to test Guacamole.
+
+> **DO NOT USE THIS REPO for PRODUCTIVE USE!**
 
 ## About Guacamole
 Apache Guacamole (incubating) is a clientless remote desktop gateway. It supports standard protocols like VNC, RDP, and SSH. It is called clientless because no plugins or client software are required. Thanks to HTML5, once Guacamole is installed on a server, all you need to access your desktops is a web browser.
@@ -7,7 +9,7 @@ Apache Guacamole (incubating) is a clientless remote desktop gateway. It support
 It supports RDP, SSH, Telnet and VNC and is the fastest HTML5 gateway I know. Checkout the projects [homepage](https://guacamole.incubator.apache.org/) for more information.
 
 ## Prerequisites
-You need a working **docker** installation and **docker-compose** running on your machine.
+You need a working **docker** installation and **docker compose** running on your machine.
 
 ## Quick start
 Clone the GIT repository and start guacamole:
@@ -16,7 +18,7 @@ Clone the GIT repository and start guacamole:
 git clone "https://github.com/boschkundendienst/guacamole-docker-compose.git"
 cd guacamole-docker-compose
 ./prepare.sh
-docker-compose up -d
+docker compose up -d
 ~~~
 
 Your guacamole server should now be available at `https://ip of your server:8443/`. The default username is `guacadmin` with password `guacadmin`.
@@ -46,9 +48,9 @@ services:
   # guacd
   guacd:
     container_name: guacd_compose
-    image: guacamole/guacd
+    image: guacamole/guacd:x.x.x
     networks:
-      guacnetwork_compose:
+      - guacnetwork_compose
     restart: always
     volumes:
     - ./drive:/drive:rw
@@ -61,20 +63,20 @@ The following part of docker-compose.yml will create an instance of PostgreSQL u
 
 ~~~python
 ...
-  postgres:
+postgres:
     container_name: postgres_guacamole_compose
     environment:
       PGDATA: /var/lib/postgresql/data/guacamole
       POSTGRES_DB: guacamole_db
-      POSTGRES_PASSWORD: ChooseYourOwnPasswordHere1234
+      POSTGRES_PASSWORD: 'ChooseYourOwnPasswordHere1234'
       POSTGRES_USER: guacamole_user
-    image: postgres
+    image: postgres:xx.x-alpine
     networks:
-      guacnetwork_compose:
+      - guacnetwork_compose
     restart: always
     volumes:
-    - ./init:/docker-entrypoint-initdb.d:ro
-    - ./data:/var/lib/postgresql/data:rw
+    - ./init:/docker-entrypoint-initdb.d:z
+    - ./data:/var/lib/postgresql/data:Z
 ...
 ~~~
 
@@ -83,22 +85,25 @@ The following part of docker-compose.yml will create an instance of guacamole by
 
 ~~~python
 ...
-  guacamole:
+guacamole:
     container_name: guacamole_compose
+    group_add:
+      - "1000"
     depends_on:
     - guacd
     - postgres
     environment:
       GUACD_HOSTNAME: guacd
-      POSTGRES_DATABASE: guacamole_db
-      POSTGRES_HOSTNAME: postgres
-      POSTGRES_PASSWORD: ChooseYourOwnPasswordHere1234
-      POSTGRES_USER: guacamole_user
-    image: guacamole/guacamole
-    links:
-    - guacd
+      POSTGRESQL_DATABASE: guacamole_db
+      POSTGRESQL_HOSTNAME: postgres
+      POSTGRESQL_PASSWORD: 'ChooseYourOwnPasswordHere1234'
+      POSTGRESQL_USERNAME: guacamole_user
+      RECORDING_SEARCH_PATH: /record
+    image: guacamole/guacamole:x.x.x
     networks:
-      guacnetwork_compose:
+      - guacnetwork_compose
+    volumes:
+      - ./record:/record:rw
     ports:
     - 8080/tcp
     restart: always
@@ -106,27 +111,23 @@ The following part of docker-compose.yml will create an instance of guacamole by
 ~~~
 
 #### nginx
-The following part of docker-compose.yml will create an instance of nginx that maps the public port 8443 to the internal port 443. The internal port 443 is then mapped to guacamole using the `./nginx.conf` and `./nginx/mysite.template` files. The container will use the previously generated (`prepare.sh`) self-signed certificate in `./nginx/ssl/` with `./nginx/ssl/self-ssl.key` and `./nginx/ssl/self.cert`.
+The following part of docker-compose.yml will create an instance of nginx that maps the public port 8443 to the internal port 443. The internal port 443 is then mapped to guacamole using the `./nginx/templates/guacamole.conf.template` file. The container will use the previously generated (`prepare.sh`) self-signed certificate in `./nginx/ssl/` with `./nginx/ssl/self-ssl.key` and `./nginx/ssl/self.cert`.
 
 ~~~python
 ...
+# nginx
   nginx:
    container_name: nginx_guacamole_compose
    restart: always
-   image: nginx
+   image: nginx:latest
    volumes:
+   - ./nginx/templates:/etc/nginx/templates:ro
    - ./nginx/ssl/self.cert:/etc/nginx/ssl/self.cert:ro
    - ./nginx/ssl/self-ssl.key:/etc/nginx/ssl/self-ssl.key:ro
-   - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-   - ./nginx/mysite.template:/etc/nginx/conf.d/default.conf:ro
    ports:
    - 8443:443
-   links:
-   - guacamole
    networks:
-     guacnetwork_compose:
-   # run nginx
-   command: /bin/bash -c "nginx -g 'daemon off;'"
+     - guacnetwork_compose
 ...
 ~~~
 
@@ -134,7 +135,7 @@ The following part of docker-compose.yml will create an instance of nginx that m
 `prepare.sh` is a small script that creates `./init/initdb.sql` by downloading the docker image `guacamole/guacamole` and start it like this:
 
 ~~~bash
-docker run --rm guacamole/guacamole /opt/guacamole/bin/initdb.sh --postgres > ./init/initdb.sql
+docker run --rm 'guacamole/guacamole:x.x.x' /opt/guacamole/bin/initdb.sh --postgresql > ./init/initdb.sql
 ~~~
 
 It creates the necessary database initialization file for postgres.
